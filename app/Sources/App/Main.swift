@@ -37,7 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         popover.contentViewController = Self.panel()
 
         // Sin cuentas no hay nada que enseñar en el icono: se abre la guía.
-        Core.shared.onReady = { [weak self] in if Core.shared.accounts.isEmpty { self?.showWindow() } }
+        Core.shared.onReady = { [weak self] in
+            let isNew = Core.shared.accounts.isEmpty
+            if isNew { self?.showWindow() }
+            News.showUnseen(isNew: isNew)
+        }
         Core.shared.start()
         Updater.shared.start()
         refreshIcon()
@@ -121,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             auto.state = Updater.shared.isAutomatic ? .on : .off
             menu.addItem(withTitle: "Buscar actualizaciones…", action: #selector(checkUpdates), keyEquivalent: "").target = self
         }
+        menu.addItem(withTitle: "Novedades…", action: #selector(showNews), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Mostrar el registro de errores", action: #selector(showLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Salir", action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -128,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleUpdates() { Updater.shared.isAutomatic.toggle() }
     @objc private func checkUpdates() { Updater.shared.checkNow() }
+    @objc private func showNews() { News.showLatest() }
     @objc private func showLog() { Log.reveal() }
 
     @objc private func toggleLogin() {

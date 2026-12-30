@@ -27,7 +27,7 @@ Guarda una copia de la privada (`--account wsp-mcp -x <archivo>`) en un sitio se
 
 ## Cada beta
 
-1. En `app/Info.plist`, sube `CFBundleShortVersionString` y `CFBundleVersion`, y guarda el cambio en `main`.
+1. En `app/Info.plist`, sube `CFBundleShortVersionString` y `CFBundleVersion`. Si trae algo que contar, añádelo a `Release.all`, en `app/Sources/App/News.swift`: quien se actualice lo verá una vez. Guarda el cambio en `main`.
 2. `scripts/release.sh` deja en `dist/` el instalador y `appcast.xml`. No publica nada. Prueba el instalador.
 3. La primera vez, crea la publicación:
 

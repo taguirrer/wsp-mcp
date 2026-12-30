@@ -3,7 +3,7 @@ import SwiftUI
 
 // Medidas, colores y piezas de cristal tomadas de Musita, para que las dos apps se sientan iguales.
 
-enum TypeSize: CGFloat { case small = 11, control = 12, body = 13, title = 15 }
+enum TypeSize: CGFloat { case small = 11, control = 12, body = 13, title = 15, heading = 22, display = 26 }
 
 extension Font {
     static func ui(_ size: TypeSize, _ weight: Font.Weight = .regular) -> Font { .system(size: size.rawValue, weight: weight) }
@@ -61,6 +61,7 @@ struct GlassButton: View {
     let symbol: String
     let help: String
     var label: String?
+    var size: CGFloat = 32
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
@@ -68,12 +69,12 @@ struct GlassButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                Image(systemName: symbol).font(.system(size: size * 0.4, weight: .medium))
                 if let label { Text(label).font(.ui(.control, .medium)).lineLimit(1) }
             }
             .foregroundStyle(Color.primary)
             .padding(.horizontal, label == nil ? 0 : 10)
-            .frame(minWidth: 32, minHeight: 32, maxHeight: 32)
+            .frame(minWidth: size, minHeight: size, maxHeight: size)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

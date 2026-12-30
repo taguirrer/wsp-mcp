@@ -28,7 +28,8 @@ enum SelfTest {
         case "dark": NSApp.appearance = NSAppearance(named: arg == "0" ? .aqua : .darkAqua)
         case "snap":
             for (i, w) in windows.enumerated() {
-                guard let v = w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                let glass = w.contentView as? NSGlassEffectView // no se deja copiar; lo que lleva dentro, sí
+                guard let v = glass?.contentView ?? w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                 v.cacheDisplay(in: v.bounds, to: r)
                 try? r.representation(using: .png, properties: [:])?.write(to: URL(filePath: "\(dir)/\(arg)-\(i).png"))
             }
@@ -51,6 +52,7 @@ enum SelfTest {
             guard let t = windows.last?.firstResponder as? NSTextView else { return "sin campo" }
             t.insertText(arg, replacementRange: NSRange(location: NSNotFound, length: 0))
         case "log": Log.write(arg); Log.flush()
+        case "news": News.showLatest()
         case "retry": Core.shared.retry()
         case "update": Updater.shared.install()
         case "icons":
