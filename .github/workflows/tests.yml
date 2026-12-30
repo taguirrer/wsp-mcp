@@ -1,0 +1,35 @@
+# Prueba cada cambio y que la app se sigue compilando desde cero.
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Con cambios nuevos, la tanda anterior ya no hace falta.
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: El motor
+        working-directory: core
+        run: go vet ./... && go test -race ./...
+      - name: La app y el instalador
+        run: ./build.sh && scripts/make-dmg.sh dist/WSP-MCP.app dist/prueba.dmg
