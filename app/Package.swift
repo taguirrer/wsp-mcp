@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ChatsMCP",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS("14.2")],
     targets: [
         // Actualiza la app descargada: ver Updater.swift.
         .binaryTarget(

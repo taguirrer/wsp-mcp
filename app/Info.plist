@@ -9,7 +9,7 @@
 <key>CFBundleShortVersionString</key><string>0.10.0</string>
 <key>CFBundleVersion</key><string>15</string>
 <key>CFBundleDevelopmentRegion</key><string>es</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSMinimumSystemVersion</key><string>14.2</string>
 <key>LSUIElement</key><true/>
 <key>LSMultipleInstancesProhibited</key><true/>
 <key>NSDesktopFolderUsageDescription</key><string>Para adjuntar los archivos que apruebes enviar.</string>

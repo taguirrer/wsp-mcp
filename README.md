@@ -14,7 +14,8 @@ El contexto se guarda en tu Mac y es tuyo. Es software libre y sin ánimo de luc
 
 ## Instalarla
 
-Hace falta un Mac con chip de Apple y macOS 26 o posterior.
+Hace falta un Mac con chip de Apple y macOS 14.2 o posterior. Lo único que pide más es el modelo de lenguaje que lee los chats en tu Mac:
+macOS 26 con Apple Intelligence. Sin él, las fichas se crean igual con el historial y lo que anote tu IA, pero sin deducir solas la relación ni los temas.
 
 1. Descarga el archivo `.dmg` de [la beta](https://github.com/taguirrer/wsp-mcp/releases/tag/beta), ábrelo y arrastra WSP-MCP a Aplicaciones.
 2. Ábrela. Apple no la ha comprobado, así que macOS la bloquea la primera vez: cierra el aviso y ve a Ajustes del Sistema › Privacidad y seguridad › «Abrir igualmente».
@@ -40,7 +41,7 @@ sus ajustes y su conexión con Claude o ChatGPT, y luego bórrala.
 No es un cliente de WhatsApp: la app vincula cuentas, prepara el contexto y te enseña lo que se va a enviar.
 
 - `core/`: motor en Go con [whatsmeow](https://github.com/tulir/whatsmeow). Sesiones, copia local de mensajes y 14 herramientas MCP.
-- `app/`: icono de la barra de menús en Swift (macOS 26 o posterior). El diseño sigue el de Musita.
+- `app/`: icono de la barra de menús en Swift (macOS 14.2 o posterior; el cristal y el modelo de lenguaje, desde macOS 26). El diseño sigue el de Musita.
 - `./build.sh` monta `dist/WSP-MCP.app`. Las pruebas: `cd core && go test -race ./...`
 
 ## Conectarlo

@@ -61,7 +61,6 @@ enum News {
         w.isMovableByWindowBackground = true
         w.isOpaque = false
         w.backgroundColor = .clear
-        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: NewsView.size))
         let host = NSHostingView(rootView: NewsView(releases: releases) { [weak w] page in
             w?.close()
             guard let page else { return }
@@ -69,8 +68,20 @@ enum News {
             Main.delegate.showWindow()
         })
         host.safeAreaRegions = [] // si no, la ventana crece lo que mide la barra de título
-        glass.contentView = host
-        w.contentView = glass
+        let frame = NSRect(origin: .zero, size: NewsView.size)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: frame)
+            glass.contentView = host
+            w.contentView = glass
+        } else {
+            let blur = NSVisualEffectView(frame: frame)
+            blur.material = .underWindowBackground
+            blur.state = .active
+            host.frame = frame
+            host.autoresizingMask = [.width, .height]
+            blur.addSubview(host)
+            w.contentView = blur
+        }
         w.center()
         window = w
         // Si sale sola, sin quitarle el teclado a nadie: con el Intro de otra app se cerraría sin leerla.
@@ -101,7 +112,7 @@ private struct NewsView: View {
             }
             .scrollIndicators(.never)
             Button { close(nil) } label: { Text("Continuar").frame(width: 200) }
-                .buttonStyle(.glassProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                .prominentGlass().controlSize(.large).keyboardShortcut(.defaultAction)
                 .padding(.bottom, 26)
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -120,5 +131,12 @@ private struct NewsView: View {
                 GlassButton(symbol: "arrow.up.forward", help: "Ábrelo", size: 22) { close(page) }
             }
         }
+    }
+}
+
+private extension View {
+    /// El botón destacado del sistema: de cristal desde macOS 26.
+    @ViewBuilder func prominentGlass() -> some View {
+        if #available(macOS 26.0, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
     }
 }

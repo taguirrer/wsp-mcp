@@ -56,6 +56,26 @@ extension ButtonStyle where Self == ActionButtonStyle {
     static var mainAction: ActionButtonStyle { ActionButtonStyle(prominent: true) }
 }
 
+/// Las piezas de cristal cercanas se funden entre sí. Antes de macOS 26, van sueltas.
+struct GlassGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26.0, *) { GlassEffectContainer(spacing: 8) { content } } else { content }
+    }
+}
+
+extension View {
+    /// Una cápsula de cristal; antes de macOS 26, una tenue.
+    @ViewBuilder func glassCapsule() -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            background(Color.primary.opacity(0.07), in: Capsule())
+        }
+    }
+}
+
 /// Un botón de cristal con su símbolo y, si cabe, su nombre.
 struct GlassButton: View {
     let symbol: String
@@ -78,7 +98,7 @@ struct GlassButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .glassCapsule()
         .scaleEffect(hovering && !reduceMotion ? 1.02 : 1)
         .onHover { inside in withAnimation(.spring(duration: 0.28, bounce: 0.25)) { hovering = inside } }
         .help(help).accessibilityLabel(help)

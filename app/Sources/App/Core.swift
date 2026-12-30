@@ -339,9 +339,11 @@ final class Core {
         case "study":
             let id = str("id"), name = str("name"), chunks = o["chunks"] as? [String] ?? []
             Task.detached(priority: .utility) {
-                let r = await Reader.shared.study(name, chunks)
+                var r: (kinds: [String], topics: [String])?
+                if #available(macOS 26.0, *) { r = await Reader.shared.study(name, chunks) }
+                let (ok, kinds, topics) = (r != nil, r?.kinds ?? [], r?.topics ?? [])
                 await MainActor.run {
-                    Core.shared.send("answer", "", ["id": id, "ok": r != nil, "kinds": r?.kinds ?? [], "topics": r?.topics ?? []])
+                    Core.shared.send("answer", "", ["id": id, "ok": ok, "kinds": kinds, "topics": topics])
                 }
             }
         case "sent":

@@ -28,8 +28,9 @@ enum SelfTest {
         case "dark": NSApp.appearance = NSAppearance(named: arg == "0" ? .aqua : .darkAqua)
         case "snap":
             for (i, w) in windows.enumerated() {
-                let glass = w.contentView as? NSGlassEffectView // no se deja copiar; lo que lleva dentro, sí
-                guard let v = glass?.contentView ?? w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                var inner: NSView?
+                if #available(macOS 26.0, *) { inner = (w.contentView as? NSGlassEffectView)?.contentView } // el cristal no se deja copiar; lo que lleva dentro, sí
+                guard let v = inner ?? w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                 v.cacheDisplay(in: v.bounds, to: r)
                 try? r.representation(using: .png, properties: [:])?.write(to: URL(filePath: "\(dir)/\(arg)-\(i).png"))
             }

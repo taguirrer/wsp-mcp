@@ -3,6 +3,8 @@ import FoundationModels
 
 /// Lee chats con el modelo de lenguaje de macOS, que funciona sin red: nada sale del Mac.
 /// Solo elige una relación de una lista y propone temas; el motor comprueba que salgan en los mensajes.
+/// Antes de macOS 26 no lo hay: las fichas se quedan con lo que el motor saca del historial.
+@available(macOS 26.0, *)
 actor Reader {
     static let shared = Reader()
 

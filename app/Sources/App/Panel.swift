@@ -87,6 +87,11 @@ struct Header<Trailing: View>: View {
 // MARK: Las cuentas
 
 private struct Welcome: View {
+    /// El modelo de lenguaje viene con macOS 26.
+    private static var local: String {
+        if #available(macOS 26.0, *) { "Las fichas se crean en tu Mac, con modelos locales." } else { "Las fichas se crean en tu Mac." }
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: StatusIcon.image(.ready)).resizable().scaledToFit().frame(height: 30)
@@ -94,7 +99,7 @@ private struct Welcome: View {
             Text("Aprende de tus chats quién es cada contacto, de qué habláis y cómo le escribes. Con eso responde con contexto y sabe a qué número escribir desde cada WhatsApp.")
                 .foregroundStyle(Color.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button("Vincular WhatsApp", action: linkNew).buttonStyle(.mainAction).padding(.top, 4)
-            Text("Las fichas se crean en tu Mac, con modelos locales.")
+            Text(Self.local)
                 .font(.ui(.small)).foregroundStyle(Color.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 8)
@@ -112,7 +117,7 @@ private struct Home: View {
     @State private var core = Core.shared
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
+        GlassGroup {
             HStack(spacing: 8) {
                 GlassButton(symbol: "plus", help: "Vincular otra cuenta de WhatsApp", label: "Cuenta", action: linkNew)
                 Spacer(minLength: 0)

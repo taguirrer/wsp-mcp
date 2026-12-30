@@ -48,6 +48,8 @@ done
 otool -l "$APP/Contents/MacOS/$EXE" | awk '$1 == "path" && $2 ~ /^\// && $2 !~ /^\/usr\/lib/ { print $2 }' | sort -u |
     while read -r p; do install_name_tool -delete_rpath "$p" "$APP/Contents/MacOS/$EXE" 2>/dev/null; done
 [ "$CONFIG" != release ] || strip -S -x "$APP/Contents/MacOS/$EXE" 2>/dev/null
+# SwiftPM anota como SDK la versión mínima, y macOS 26 daría a la app el aspecto antiguo.
+vtool -set-build-version macos "$(info LSMinimumSystemVersion)" 26.0 -replace -output "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/$EXE" 2>/dev/null
 
 # Con el certificado de scripts/make-cert.sh, macOS la reconoce como la misma app en cada versión.
 ID="${SIGN_IDENTITY:-WSP-MCP Dev}"

@@ -21,10 +21,25 @@ private final class NoticePanel: NSPanel {
 
     func fill(_ view: NSView) {
         let size = frame.size
-        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
-        glass.cornerRadius = Radius.notice
-        glass.contentView = view
-        contentView = glass
+        let bounds = NSRect(origin: .zero, size: size)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: bounds)
+            glass.cornerRadius = Radius.notice
+            glass.contentView = view
+            contentView = glass
+        } else {
+            let blur = NSVisualEffectView(frame: bounds)
+            blur.material = .hudWindow
+            blur.state = .active
+            blur.wantsLayer = true
+            blur.layer?.cornerRadius = Radius.notice
+            blur.layer?.cornerCurve = .continuous
+            blur.layer?.masksToBounds = true
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            blur.addSubview(view)
+            contentView = blur
+        }
         setContentSize(size)
     }
 }
