@@ -82,8 +82,8 @@ hora siguiente a una respuesta, esa conexión pide aprobación para cada envío 
 Con «Aprobar desde el móvil», si no hay nadie delante del Mac la pregunta llega también a tu propio chat de WhatsApp. Se contesta
 con sí o no, o con 👍 o 👎, y solo vale lo escrito desde el teléfono de esa cuenta.
 
-Los errores se apuntan en `~/Library/Logs/WSP-MCP.log` (clic derecho en el icono › Mostrar el registro de errores): sin
-mensajes ni nombres de contactos, y con los teléfonos tapados. Si el motor se para, se reinicia solo; tras cinco intentos seguidos lo
+Los errores, y cuándo se conecta o se va cada asistente, se apuntan en `~/Library/Logs/WSP-MCP.log` (clic derecho en el icono ›
+Mostrar el registro de errores): sin mensajes ni nombres de contactos, y con los teléfonos tapados. Si el motor se para, se reinicia solo; tras cinco intentos seguidos lo
 sigue intentando cada cinco minutos, o al momento con «Reintentar».
 
 Para probar sin WhatsApp: `open -n dist/WSP-MCP.app --args -demo -data /tmp/wsp-mcp-demo`

@@ -170,7 +170,9 @@ func listenMCP(ctx context.Context, h *Hub, path string) (net.Listener, error) {
 			}
 			go func() {
 				defer c.Close()
-				_ = srv.Run(withAlone(ctx), &mcp.IOTransport{Reader: c, Writer: c})
+				ctx, v := h.enter(withAlone(ctx))
+				defer h.leave(v)
+				_ = srv.Run(ctx, &mcp.IOTransport{Reader: c, Writer: c})
 			}()
 		}
 	}()

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/whatsmeow/types"
@@ -27,6 +28,9 @@ type Hub struct {
 
 	outMu sync.Mutex
 	out   io.Writer
+
+	log    io.Writer // la app lo pasa al registro de errores
+	visits atomic.Int64
 
 	mu       sync.Mutex
 	accounts []*Account
@@ -77,7 +81,7 @@ type reply struct {
 }
 
 func NewHub(dir string, out io.Writer) *Hub {
-	return &Hub{dir: dir, out: out, waiting: map[string]chan reply{}, pending: map[string]*pending{}, wake: make(chan struct{}, 1), waits: map[string]*wait{}, pace: defaultPace, timeout: 15 * time.Minute}
+	return &Hub{dir: dir, out: out, log: os.Stderr, waiting: map[string]chan reply{}, pending: map[string]*pending{}, wake: make(chan struct{}, 1), waits: map[string]*wait{}, pace: defaultPace, timeout: 15 * time.Minute}
 }
 
 func newID() string {

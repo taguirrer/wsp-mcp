@@ -41,6 +41,7 @@ type env struct {
 	mu       sync.Mutex
 	seen     []map[string]any
 	progress atomic.Int32
+	log      logBuffer
 	// decide simula al usuario; nil = no contesta
 	decide func(ev map[string]any) *reply
 }
@@ -64,6 +65,7 @@ func setupBoth(t *testing.T) *env {
 	h := NewHub(dir, pw)
 	h.connect = connectDemo
 	e := &env{t: t, hub: h}
+	h.log = &e.log
 	e.decide = func(map[string]any) *reply { return &reply{OK: true} }
 	go func() {
 		sc := bufio.NewScanner(pr)
@@ -163,6 +165,10 @@ func TestOnlyExpectedTools(t *testing.T) {
 		names = append(names, x.Name)
 		if (strings.HasPrefix(x.Name, "send_") || x.Name == "save_contact" || x.Name == "mark_chat") == x.Annotations.ReadOnlyHint {
 			t.Errorf("%s: ReadOnlyHint incorrecto", x.Name)
+		}
+		// Hay asistentes que eligen la herramienta solo por su descripción.
+		if !strings.Contains(x.Description, "WhatsApp") {
+			t.Errorf("%s: la descripción no dice que es de WhatsApp", x.Name)
 		}
 	}
 	if len(names) != 11 {
