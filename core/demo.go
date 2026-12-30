@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ type demoWA struct {
 	sent []*waE2E.Message
 	to   []types.JID
 	up   [][]byte
+	mark []string // chats marcados: "identificador leído último-mensaje"
 	off  bool
 	fail error
 }
@@ -90,6 +92,20 @@ func (d *demoWA) Send(_ context.Context, to types.JID, m *waE2E.Message) (string
 		time.AfterFunc(3*time.Second, func() { _ = d.a.receive(context.Background(), e) })
 	}
 	return id, time.Now(), nil
+}
+
+func (d *demoWA) MarkChat(_ context.Context, chat types.JID, read bool, last *Msg) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.fail != nil {
+		return d.fail
+	}
+	id := ""
+	if last != nil {
+		id = last.ID
+	}
+	d.mark = append(d.mark, fmt.Sprintf("%s %t %s", chat, read, id))
+	return nil
 }
 
 func (d *demoWA) Upload(_ context.Context, b []byte, _ whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {

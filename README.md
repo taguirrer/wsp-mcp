@@ -38,7 +38,7 @@ queda con sus cuentas, sus ajustes y su conexión con Claude o ChatGPT, y luego 
 
 No es un cliente de WhatsApp: la app vincula cuentas, prepara el contexto y te enseña lo que se va a enviar.
 
-- `core/`: motor en Go con [whatsmeow](https://github.com/tulir/whatsmeow). Sesiones, copia local de mensajes y 10 herramientas MCP.
+- `core/`: motor en Go con [whatsmeow](https://github.com/tulir/whatsmeow). Sesiones, copia local de mensajes y 11 herramientas MCP.
 - `app/`: icono de la barra de menús en Swift (macOS 26 o posterior). El diseño sigue el de Musita.
 - `./build.sh` monta `dist/WSP-MCP.app`. Las pruebas: `cd core && go test -race ./...`
 
@@ -76,6 +76,8 @@ el que nunca se ha hablado, o cualquiera a una ficha que permita enviar sin preg
 Claude Code la pasa a segundo plano y retoma el trabajo cuando termina; ChatGPT mantiene el turno abierto. La sesión tiene que seguir abierta y el Mac, despierto. Las
 esperas se ven y se cancelan en la app. Si la app se reinicia, el puente las repite sin perder lo que llegó mientras tanto. Durante la
 hora siguiente a una respuesta, esa conexión pide aprobación para cada envío aunque el chat permita enviar sin preguntar.
+
+`mark_chat` marca un chat como leído o no leído, también en el móvil. No pide aprobación, porque no envía ningún mensaje.
 
 Con «Aprobar desde el móvil», si no hay nadie delante del Mac la pregunta llega también a tu propio chat de WhatsApp. Se contesta
 con sí o no, o con 👍 o 👎, y solo vale lo escrito desde el teléfono de esa cuenta.

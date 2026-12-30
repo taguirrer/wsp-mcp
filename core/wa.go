@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/appstate"
+	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waCompanionReg"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	wastore "go.mau.fi/whatsmeow/store"
@@ -27,6 +29,8 @@ type WA interface {
 	Upload(ctx context.Context, data []byte, t whatsmeow.MediaType) (whatsmeow.UploadResponse, error)
 	Download(ctx context.Context, m *waE2E.Message) ([]byte, error)
 	Lookup(ctx context.Context, phone string) (types.JID, error)
+	// MarkChat marca un chat como leído o no leído en todos los dispositivos de la cuenta. last es su último mensaje, si se conoce.
+	MarkChat(ctx context.Context, chat types.JID, read bool, last *Msg) error
 	Me() string
 	IsMe(types.JID) bool // también con el identificador anónimo (@lid) de la cuenta
 }
@@ -38,6 +42,8 @@ type Phone struct {
 	mu        sync.Mutex
 	cli       *whatsmeow.Client
 	pairing   context.CancelFunc // no nil mientras se muestran códigos QR
+	marks     sync.Mutex         // una sola sincronización de marcas a la vez
+	marksOK   chan struct{}      // avisa de que han llegado las marcas
 }
 
 // OpenPhone abre la sesión de una cuenta y la conecta a su Account.
@@ -54,7 +60,7 @@ func OpenPhone(ctx context.Context, app *Account, log waLog.Logger) error {
 		return fmt.Errorf("no se pudo abrir la sesión: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)
-	p := &Phone{app: app, log: log, container: c}
+	p := &Phone{app: app, log: log, container: c, marksOK: make(chan struct{}, 1)}
 	if err = p.reset(ctx); err != nil {
 		c.Close()
 		return err
@@ -251,10 +257,15 @@ func (p *Phone) handle(raw any) {
 		if e.Type == types.ReceiptTypeReadSelf || (e.Type == types.ReceiptTypeRead && e.IsFromMe) {
 			warn("leído", a.store.SetUnread(a.canon(ctx, e.Chat, types.EmptyJID).String(), 0))
 		}
-	case *events.MarkChatAsRead:
-		if e.Action.GetRead() {
-			warn("leído", a.store.SetUnread(a.canon(ctx, e.JID, types.EmptyJID).String(), 0))
+	case *events.AppStateSyncComplete:
+		if e.Name == appstate.WAPatchRegularLow {
+			select {
+			case p.marksOK <- struct{}{}:
+			default:
+			}
 		}
+	case *events.MarkChatAsRead:
+		warn("leído", a.marked(ctx, e))
 	case *events.Contact:
 		warn("contacto", a.store.PutContact(a.canon(ctx, e.JID, types.EmptyJID).String(), e.Action.GetFullName(), ""))
 	case *events.PushName:
@@ -283,6 +294,9 @@ func (p *Phone) history(ctx context.Context, e *events.HistorySync) {
 		key := a.canon(ctx, j, types.EmptyJID).String()
 		_ = a.store.UpsertChat(key, c.GetName(), j.Server == types.GroupServer, int64(c.GetConversationTimestamp()))
 		_ = a.store.SetUnread(key, int(c.GetUnreadCount()))
+		if c.GetMarkedAsUnread() {
+			_ = a.store.MarkUnread(key)
+		}
 		_ = a.store.SetEphemeral(key, c.GetEphemeralExpiration())
 		for _, h := range c.GetMessages() {
 			if m, err := cli.ParseWebMessage(j, h.GetMessage()); err == nil {
@@ -319,6 +333,40 @@ func (p *Phone) sync(ctx context.Context) {
 	}
 	p.mergeLIDs(ctx)
 	a.setState("connected", "")
+	// Sin claves, la cuenta se acaba de vincular y whatsmeow lo sincroniza él mismo al recibirlas.
+	if id, err := cli.Store.AppStateKeys.GetLatestAppStateSyncKeyID(ctx); err == nil && id != nil {
+		mctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		if err = p.syncMarks(mctx, false); err != nil {
+			p.log.Warnf("marcas de los chats: %v", err)
+		}
+	}
+}
+
+// syncMarks trae las marcas de los chats (leído, fijado, archivado) si faltan, o de nuevo si again.
+// Sin ellas WhatsApp no deja cambiarlas ni llegan las que se ponen en el móvil.
+func (p *Phone) syncMarks(ctx context.Context, again bool) error {
+	p.marks.Lock()
+	defer p.marks.Unlock()
+	cli := p.client()
+	err := cli.FetchAppState(ctx, appstate.WAPatchRegularLow, again, !again)
+	if !errors.Is(err, appstate.ErrMismatchingLTHash) {
+		return err
+	}
+	// La copia del servidor no cuadra: se le pide al móvil la suya.
+	select {
+	case <-p.marksOK:
+	default:
+	}
+	if _, err = cli.SendPeerMessage(ctx, whatsmeow.BuildAppStateRecoveryRequest(appstate.WAPatchRegularLow)); err != nil {
+		return err
+	}
+	select {
+	case <-p.marksOK:
+		return nil
+	case <-ctx.Done():
+		return errors.New("el móvil no ha mandado las marcas de los chats. Hay que abrir WhatsApp en el móvil y volver a intentarlo")
+	}
 }
 
 func (p *Phone) mergeLIDs(ctx context.Context) {
@@ -363,6 +411,53 @@ func (p *Phone) IsMe(j types.JID) bool {
 func (p *Phone) Send(ctx context.Context, to types.JID, m *waE2E.Message) (string, time.Time, error) {
 	r, err := p.client().SendMessage(ctx, to, m)
 	return r.ID, r.Timestamp, err
+}
+
+func (p *Phone) MarkChat(ctx context.Context, chat types.JID, read bool, last *Msg) error {
+	cli := p.client()
+	// Hay que nombrar el chat y a quien escribe como lo hace el móvil: con el número o con el identificador anónimo (@lid).
+	lid := func(j types.JID) types.JID {
+		if j.Server == types.DefaultUserServer {
+			if l, err := cli.Store.LIDs.GetLIDForPN(ctx, j); err == nil && !l.IsEmpty() {
+				return l.ToNonAD()
+			}
+		}
+		return j
+	}
+	if cli.Store.LIDMigrationTimestamp > 0 {
+		chat = lid(chat)
+	}
+	var ts time.Time
+	var key *waCommon.MessageKey
+	if last != nil {
+		ts = time.Unix(last.TS, 0)
+		key = &waCommon.MessageKey{RemoteJID: proto.String(chat.String()), FromMe: &last.FromMe, ID: &last.ID}
+		if chat.Server == types.GroupServer && !last.FromMe {
+			sender, err := types.ParseJID(last.Sender)
+			if err != nil {
+				return err
+			}
+			if g, err := cli.GetGroupInfo(ctx, chat); err != nil {
+				key = nil // por ejemplo, un grupo del que ya se ha salido: basta con la fecha
+			} else {
+				if g.AddressingMode == types.AddressingModeLID {
+					sender = lid(sender)
+				}
+				key.Participant = proto.String(sender.String())
+			}
+		}
+	}
+	if err := p.syncMarks(ctx, false); err != nil {
+		return err
+	}
+	patch := appstate.BuildMarkChatAsRead(chat, read, ts, key)
+	err := cli.SendAppState(ctx, patch)
+	if errors.Is(err, appstate.ErrMismatchingLTHash) {
+		if err = p.syncMarks(ctx, true); err == nil {
+			err = cli.SendAppState(ctx, patch)
+		}
+	}
+	return err
 }
 
 func (p *Phone) Upload(ctx context.Context, data []byte, t whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {

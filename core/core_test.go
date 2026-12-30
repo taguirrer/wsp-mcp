@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waSyncAction"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
@@ -160,11 +161,11 @@ func TestOnlyExpectedTools(t *testing.T) {
 	var names []string
 	for _, x := range r.Tools {
 		names = append(names, x.Name)
-		if (strings.HasPrefix(x.Name, "send_") || x.Name == "save_contact") == x.Annotations.ReadOnlyHint {
+		if (strings.HasPrefix(x.Name, "send_") || x.Name == "save_contact" || x.Name == "mark_chat") == x.Annotations.ReadOnlyHint {
 			t.Errorf("%s: ReadOnlyHint incorrecto", x.Name)
 		}
 	}
-	if len(names) != 10 {
+	if len(names) != 11 {
 		t.Errorf("herramientas: %v", names)
 	}
 }
@@ -285,6 +286,7 @@ func TestAllowedChats(t *testing.T) {
 		{"search_contacts", map[string]any{"query": "Luis"}},
 		{"read_messages", map[string]any{"chat": luisJID}},
 		{"download_media", map[string]any{"chat": luisJID, "message_id": "L1"}},
+		{"mark_chat", map[string]any{"chat": luisJID, "unread": true}},
 		{"send_message", map[string]any{"chat": luisJID, "text": "hola"}},
 		{"send_message", map[string]any{"chat": "+34699999999", "text": "hola"}},
 	} {
@@ -292,7 +294,7 @@ func TestAllowedChats(t *testing.T) {
 			t.Errorf("%s filtra un chat no permitido: %s", c.tool, out)
 		}
 	}
-	if e.sent() != 0 || len(e.events("approve")) != 0 {
+	if e.sent() != 0 || len(e.events("approve")) != 0 || len(e.wa.mark) != 0 {
 		t.Error("se ha intentado escribir a un chat no permitido")
 	}
 	if _, ok := e.call("send_message", map[string]any{"chat": anaJID, "text": "hola"}); !ok {
@@ -459,6 +461,82 @@ func TestIngest(t *testing.T) {
 	put(live("status@broadcast", pn, "S", &waE2E.Message{Conversation: proto.String("estado")}))
 	if _, ok := e.app.store.GetChat("status@broadcast"); ok {
 		t.Error("los estados no se guardan")
+	}
+}
+
+func TestMarkChat(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	unread := func() string {
+		t.Helper()
+		out, ok := e.call("list_chats", map[string]any{"unread_only": true})
+		if !ok {
+			t.Fatal(out)
+		}
+		return out
+	}
+	mark := func(on bool) {
+		t.Helper()
+		out, ok := e.call("mark_chat", map[string]any{"chat": anaJID, "unread": on})
+		if !ok {
+			t.Fatal(out)
+		}
+	}
+	none := func(when string) {
+		t.Helper()
+		if out := unread(); strings.Contains(out, anaJID) {
+			t.Errorf("%s, sigue sin leer: %s", when, out)
+		}
+	}
+	none("al empezar")
+	mark(true)
+	want(t, unread(), anaJID, "marcado como no leído")
+	mark(false)
+	none("tras marcarlo como leído")
+	if got := strings.Join(e.wa.mark, "|"); got != anaJID+" false A2|"+anaJID+" true A2" {
+		t.Errorf("enviado a WhatsApp: %s", got)
+	}
+	if e.sent() != 0 || len(e.events("approve")) != 0 {
+		t.Error("marcar un chat no envía nada ni pide permiso")
+	}
+
+	// Un mensaje nuevo cuenta como uno, y marcarlo entonces no pierde la cuenta.
+	mark(true)
+	if err := e.app.ingest(ctx, live(anaJID, anaJID, "N1", plain("otra cosa")), true); err != nil {
+		t.Fatal(err)
+	}
+	mark(true)
+	want(t, unread(), "1 sin leer")
+
+	// Lo que se marca en el móvil llega aquí, aunque nombre el chat con su identificador anónimo.
+	e.app.pnForLID = func(context.Context, types.JID) types.JID { return must(types.ParseJID(anaJID)) }
+	phone := func(read bool) {
+		t.Helper()
+		if err := e.app.marked(ctx, &events.MarkChatAsRead{JID: must(types.ParseJID("123@lid")), Action: &waSyncAction.MarkChatAsReadAction{Read: &read}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	phone(true)
+	none("tras leerlo en el móvil")
+	phone(false)
+	want(t, unread(), anaJID, "marcado como no leído")
+
+	// La marca no se pierde al unir el chat anónimo con el del número.
+	mark(false)
+	if err := errors.Join(e.app.store.UpsertChat("123@lid", "", false, 1), e.app.store.MarkUnread("123@lid"), e.app.store.MergeChat("123@lid", anaJID)); err != nil {
+		t.Fatal(err)
+	}
+	want(t, unread(), anaJID, "marcado como no leído")
+
+	// Si WhatsApp lo rechaza, aquí no cambia nada.
+	e.wa.fail = errors.New("sin red")
+	if out, ok := e.call("mark_chat", map[string]any{"chat": anaJID, "unread": false}); ok || !strings.Contains(out, "sin red") {
+		t.Errorf("debía fallar: %s", out)
+	}
+	want(t, unread(), anaJID)
+	e.wa.off = true
+	if out, ok := e.call("mark_chat", map[string]any{"chat": anaJID, "unread": false}); ok || !strings.Contains(out, "no está conectada") {
+		t.Errorf("debía fallar sin conexión: %s", out)
 	}
 }
 

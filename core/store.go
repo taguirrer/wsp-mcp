@@ -22,7 +22,7 @@ type Chat struct {
 	Name      string `json:"name"`
 	IsGroup   bool   `json:"group"`
 	LastTS    int64  `json:"last"`
-	Unread    int    `json:"unread"`
+	Unread    int    `json:"unread"` // mensajes sin leer, o markedUnread
 	Ephemeral uint32 `json:"-"`
 	Allowed   bool   `json:"allowed"`
 	Trusted   bool   `json:"trusted"` // se le escribe sin preguntar
@@ -140,7 +140,16 @@ func (s *Store) SetUnread(jid string, n int) error {
 }
 
 func (s *Store) AddUnread(jid string) error {
-	_, err := s.db.Exec(`UPDATE chats SET unread=unread+1 WHERE jid=?`, jid)
+	_, err := s.db.Exec(`UPDATE chats SET unread=MAX(unread,0)+1 WHERE jid=?`, jid)
+	return err
+}
+
+// markedUnread es el valor de unread de un chat ya leído que el usuario ha marcado como no leído.
+const markedUnread = -1
+
+// MarkUnread marca un chat como no leído. Si tiene mensajes sin leer, conserva cuántos.
+func (s *Store) MarkUnread(jid string) error {
+	_, err := s.db.Exec(`UPDATE chats SET unread=? WHERE jid=? AND unread=0`, markedUnread, jid)
 	return err
 }
 
@@ -226,7 +235,7 @@ func (s *Store) MergeChat(from, to string) error {
 	return s.tx(func(tx *sql.Tx) error {
 		for _, q := range []string{
 			`INSERT INTO chats(jid,name,is_group,last_ts,unread,ephemeral,allowed) SELECT ?2,name,is_group,last_ts,unread,ephemeral,allowed FROM chats WHERE jid=?1
-			   ON CONFLICT(jid) DO UPDATE SET last_ts=MAX(last_ts,excluded.last_ts), unread=MAX(unread,excluded.unread),
+			   ON CONFLICT(jid) DO UPDATE SET last_ts=MAX(last_ts,excluded.last_ts), unread=CASE WHEN MAX(unread,excluded.unread)>0 THEN MAX(unread,excluded.unread) ELSE MIN(unread,excluded.unread) END,
 			   name=CASE WHEN name='' THEN excluded.name ELSE name END`,
 			`UPDATE OR IGNORE messages SET chat=?2 WHERE chat=?1`,
 			`UPDATE messages SET sender=?2 WHERE sender=?1`,
@@ -318,7 +327,7 @@ func (s *Store) ListChats(query string, unreadOnly bool, limit int) ([]Chat, err
 	}
 	var out []Chat
 	for _, c := range all {
-		if (query == "" || matches(query, c.Name, c.JID)) && (!unreadOnly || c.Unread > 0) {
+		if (query == "" || matches(query, c.Name, c.JID)) && (!unreadOnly || c.Unread != 0) {
 			if out = append(out, c); len(out) == limit {
 				break
 			}

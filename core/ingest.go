@@ -89,6 +89,15 @@ func (a *Account) canon(ctx context.Context, j, alt types.JID) types.JID {
 	return j
 }
 
+// marked apunta que el usuario ha marcado un chat como leído o no leído, aquí o en otro dispositivo.
+func (a *Account) marked(ctx context.Context, e *events.MarkChatAsRead) error {
+	chat := a.canon(ctx, e.JID, types.EmptyJID).String()
+	if e.Action.GetRead() {
+		return a.store.SetUnread(chat, 0)
+	}
+	return a.store.MarkUnread(chat)
+}
+
 // ingest guarda un mensaje. live distingue los recibidos ahora de los del historial.
 func (a *Account) ingest(ctx context.Context, e *events.Message, live bool) error {
 	i := e.Info
