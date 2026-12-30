@@ -71,12 +71,23 @@ final class Updater: NSObject, SPUUpdaterDelegate {
         }
         guard foundVersion != nil else { return .current }
         guard install else { return .available }
+        // Sparkle avisa de que ha terminado de buscar un poco antes de cerrar la búsqueda, y mientras
+        // tanto no hace caso a otra: la descarga no empezaría.
+        for _ in 0..<100 where updater.sessionInProgress { try await Task.sleep(for: .milliseconds(50)) }
+        guard !updater.sessionInProgress else {
+            wanted = isAutomatic
+            return .busy
+        }
         guard isAutomatic else {
             checkNow()
             return .window
         }
         wanted = true
-        if !updater.sessionInProgress { updater.checkForUpdatesInBackground() }
+        updater.checkForUpdatesInBackground()
+        guard updater.sessionInProgress else {
+            wanted = false
+            throw Settings.Failure("la descarga no ha empezado")
+        }
         return .downloading
     }
 
@@ -127,7 +138,6 @@ final class Updater: NSObject, SPUUpdaterDelegate {
         let e = error as NSError?
         let failure = e.flatMap { $0.code == Int(SUError.noUpdateError.rawValue) ? nil : $0.localizedDescription }
         let probe = check == .updateInformation
-        // En la siguiente vuelta: hasta entonces Sparkle no deja empezar otra búsqueda.
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 guard probe else {
