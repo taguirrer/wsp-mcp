@@ -328,7 +328,7 @@ func (s *Store) ListChats(query string, unreadOnly bool, limit int) ([]Chat, err
 	var out []Chat
 	for _, c := range all {
 		if (query == "" || matches(query, c.Name, c.JID)) && (!unreadOnly || c.Unread != 0) {
-			if out = append(out, c); len(out) == limit {
+			if out = append(out, c); len(out) == limit { // -1: todos
 				break
 			}
 		}

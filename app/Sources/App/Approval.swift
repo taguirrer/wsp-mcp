@@ -39,7 +39,7 @@ final class ApprovalPanels {
     func contains(_ id: String) -> Bool { panels.contains { $0.id == id } }
 
     func show(_ a: Approval) {
-        let p = NoticePanel(title: a.isContact ? "Ficha de \(a.to)" : "Envío de WhatsApp a \(a.to)", width: ApprovalView.width)
+        let p = NoticePanel(title: a.kind.title(a.to), width: ApprovalView.width)
         p.isMovableByWindowBackground = true
 
         let host = NSHostingView(rootView: ApprovalView(a: a, resized: { [weak p] height in
@@ -138,6 +138,31 @@ private struct NoticeButtonStyle: ButtonStyle {
     }
 }
 
+private extension Approval.Kind {
+    func title(_ to: String) -> String {
+        switch self {
+        case .send: "Envío de WhatsApp a \(to)"
+        case .contact: "Ficha de \(to)"
+        case .settings: to
+        }
+    }
+    var yes: String {
+        switch self {
+        case .send: "Enviar"
+        case .contact: "Guardar"
+        case .settings: "Cambiar"
+        }
+    }
+    var no: String { "No \(yes.lowercased())" }
+    var late: String {
+        switch self {
+        case .send: "Si no respondes, no se envía"
+        case .contact: "Si no respondes, no se guarda"
+        case .settings: "Si no respondes, no se cambia nada"
+        }
+    }
+}
+
 struct ApprovalView: View {
     static let width: CGFloat = 400
     let a: Approval
@@ -160,7 +185,7 @@ struct ApprovalView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: a.isContact ? "person.text.rectangle.fill" : a.isGroup ? "person.2.fill" : "person.fill").font(.ui(.body))
+                Image(systemName: a.kind == .settings ? "gearshape.fill" : a.kind == .contact ? "person.text.rectangle.fill" : a.isGroup ? "person.2.fill" : "person.fill").font(.ui(.body))
                     .frame(width: 32, height: 32).background(.white.opacity(0.16), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.to).font(.ui(.body, .semibold)).lineLimit(2)
@@ -181,7 +206,7 @@ struct ApprovalView: View {
                     .overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.5)).frame(width: 2) }
             }
             if let f = a.file { file(f) }
-            if a.isContact {
+            if a.kind != .send {
                 ScrollView { Text(a.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
                     .scrollIndicators(.never).frame(height: height)
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -199,8 +224,8 @@ struct ApprovalView: View {
             HStack(spacing: 8) {
                 Text("Lo pide \(a.by == "Tu asistente" ? "tu asistente" : a.by)").font(.ui(.small, .medium)).opacity(0.7).lineLimit(1)
                 Spacer()
-                Button(a.isContact ? "No guardar" : "No enviar") { done(false, nil) }.buttonStyle(NoticeButtonStyle())
-                Button(a.isContact ? "Guardar" : "Enviar") { done(true, hasText && !a.isContact ? text : nil) }.buttonStyle(NoticeButtonStyle(main: true)).disabled(!canSend)
+                Button(a.kind.no) { done(false, nil) }.buttonStyle(NoticeButtonStyle())
+                Button(a.kind.yes) { done(true, hasText && a.kind == .send ? text : nil) }.buttonStyle(NoticeButtonStyle(main: true)).disabled(!canSend)
             }
         }
         .foregroundStyle(.white)
@@ -225,7 +250,7 @@ struct ApprovalView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, Radius.notice).padding(.bottom, 3)
-        .help(a.isContact ? "Si no respondes, no se guarda" : "Si no respondes, no se envía")
+        .help(a.kind.late)
     }
 
     private var height: CGFloat {

@@ -77,6 +77,7 @@ type reply struct {
 	Seconds uint32   `json:"seconds"`
 	Kinds   []string `json:"kinds"`
 	Topics  []string `json:"topics"`
+	App     *appInfo `json:"app"`
 	phone   bool     // contestado desde el teléfono
 }
 
@@ -418,13 +419,7 @@ func (h *Hub) run(ctx context.Context, m command) {
 		h.peopleMu.Unlock()
 		h.sendPeople()
 	case "auto":
-		v := "off"
-		if m.On {
-			v = "on"
-		}
-		err = h.people.SetSetting("auto", v)
-		h.sendPeople()
-		h.refill()
+		err = h.setAuto(m.On)
 	case "updating":
 		err = os.WriteFile(filepath.Join(h.dir, updating), nil, 0o600)
 	case "contacts":

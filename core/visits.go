@@ -89,7 +89,7 @@ func clientOf(req mcp.Request) *mcp.Implementation {
 // reason dice por qué ha fallado una herramienta, solo si el texto es siempre el mismo. Los demás
 // pueden llevar nombres, teléfonos o rutas.
 func reason(err error) string {
-	known := []error{errNoChat, errNoAccount, errOffline, errWhich, errSending, errRejected, errNoAnswer, errNotSaved, errNotSavedLate, errStopped, errOwnChat, errManyWaits, context.Canceled, context.DeadlineExceeded}
+	known := []error{errNoChat, errNoAccount, errOffline, errWhich, errSending, errRejected, errNoAnswer, errNotSaved, errNotSavedLate, errNotChanged, errNotChangedLate, errStopped, errOwnChat, errManyWaits, context.Canceled, context.DeadlineExceeded}
 	if i := slices.IndexFunc(known, func(k error) bool { return errors.Is(err, k) }); i >= 0 {
 		return known[i].Error()
 	}

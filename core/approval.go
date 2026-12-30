@@ -12,19 +12,18 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// pending es un envío, o un cambio en una ficha, que espera el sí del usuario. Se enseña en el Mac y, si la app lo pide
+// pending es un envío, o un cambio en una ficha o en los ajustes, que espera el sí del usuario. Se enseña en el Mac y, si la app lo pide
 // porque no hay nadie delante, también en el propio chat de WhatsApp de la cuenta («Tú»).
 type pending struct {
 	id    string
-	by    string // qué asistente lo pide
-	a     *Account
+	by    string   // qué asistente lo pide
+	a     *Account // desde la que se pregunta en el móvil; nil si no se puede
 	t     target
 	from  string
 	body  string
 	quote string
 	file  *Attachment
-	// contact: no es un envío, sino un cambio en una ficha
-	contact bool
+	kind  string // qué se pregunta: askSend, askContact o askSettings
 
 	// protegidos por hub.mu
 	asked bool      // ya se ha empezado a preguntar en el móvil
@@ -32,11 +31,19 @@ type pending struct {
 	since time.Time // cuándo salió
 }
 
+const (
+	askSend     = "send"
+	askContact  = "contact"
+	askSettings = "settings"
+)
+
 var (
-	errRejected     = errors.New("el usuario ha rechazado el envío. No lo repitas salvo que te lo pida")
-	errNoAnswer     = errors.New("el usuario no ha respondido a tiempo y el mensaje no se ha enviado")
-	errNotSaved     = errors.New("el usuario no quiere guardar ese cambio. No lo repitas salvo que te lo pida")
-	errNotSavedLate = errors.New("el usuario no ha respondido a tiempo y la ficha no ha cambiado")
+	errRejected       = errors.New("el usuario ha rechazado el envío. No lo repitas salvo que te lo pida")
+	errNoAnswer       = errors.New("el usuario no ha respondido a tiempo y el mensaje no se ha enviado")
+	errNotSaved       = errors.New("el usuario no quiere guardar ese cambio. No lo repitas salvo que te lo pida")
+	errNotSavedLate   = errors.New("el usuario no ha respondido a tiempo y la ficha no ha cambiado")
+	errNotChanged     = errors.New("el usuario no quiere cambiar esos ajustes. No lo repitas salvo que te lo pida")
+	errNotChangedLate = errors.New("el usuario no ha respondido a tiempo y los ajustes no han cambiado")
 )
 
 const maxPending = 5
@@ -62,15 +69,15 @@ func (a *Account) approve(ctx context.Context, t target, body, quote string, f *
 			t.warn = strings.TrimSpace(clientFrom(ctx) + " ha enviado muchos mensajes seguidos sin preguntar. " + t.warn)
 		}
 	}
-	p := &pending{a: a, t: t, body: body, quote: quote, file: f}
+	p := &pending{a: a, t: t, body: body, quote: quote, file: f, kind: askSend}
 	if len(a.hub.linked()) > 1 {
 		p.from = a.title() + " · " + a.number()
 	}
-	msg := map[string]any{"kind": "send", "from": p.from, "to": t.name, "detail": t.detail, "warn": t.warn, "group": t.group, "text": body, "quote": quote}
+	msg := map[string]any{"kind": askSend, "from": p.from, "to": t.name, "detail": t.detail, "warn": t.warn, "group": t.group, "text": body, "quote": quote}
 	if f != nil {
 		msg["file"] = map[string]any{"origin": f.Origin, "path": f.Path, "name": f.Name, "kind": f.Kind, "size": f.Size}
 	}
-	r, tell, err := a.confirm(ctx, p, msg)
+	r, tell, err := a.hub.confirm(ctx, p, msg)
 	if err != nil {
 		return approval{}, err
 	}
@@ -81,8 +88,7 @@ func (a *Account) approve(ctx context.Context, t target, body, quote string, f *
 }
 
 // confirm hace la pregunta y espera. Solo devuelve sin error si el usuario dice que sí.
-func (a *Account) confirm(ctx context.Context, p *pending, msg map[string]any) (reply, func(string), error) {
-	h := a.hub
+func (h *Hub) confirm(ctx context.Context, p *pending, msg map[string]any) (reply, func(string), error) {
 	p.id, p.by = newID(), clientFrom(ctx)
 	h.mu.Lock()
 	if len(h.pending) >= maxPending {
@@ -99,16 +105,19 @@ func (a *Account) confirm(ctx context.Context, p *pending, msg map[string]any) (
 	delete(h.pending, p.id)
 	question := p.msgID
 	if question != "" && !r.phone {
-		a.lapsed = time.Now()
+		p.a.lapsed = time.Now()
 	}
 	h.mu.Unlock()
 	tell := func(s string) {
 		if question != "" {
-			go a.note(question, s)
+			go p.a.note(question, s)
 		}
 	}
 	not, no, rejected, late := "no se ha enviado", "no se envía", errRejected, errNoAnswer
-	if p.contact {
+	switch p.kind {
+	case askSettings:
+		not, no, rejected, late = "no se ha cambiado nada", "no se cambia nada", errNotChanged, errNotChangedLate
+	case askContact:
 		not, no, rejected, late = "no se ha guardado", "no se guarda", errNotSaved, errNotSavedLate
 	}
 	switch {
@@ -129,7 +138,7 @@ func (a *Account) confirm(ctx context.Context, p *pending, msg map[string]any) (
 func (h *Hub) askPhone(ctx context.Context, id string) {
 	h.mu.Lock()
 	p := h.pending[id]
-	if p == nil || p.asked {
+	if p == nil || p.a == nil || p.asked {
 		h.mu.Unlock()
 		return
 	}
@@ -170,8 +179,12 @@ func (a *Account) question(ctx context.Context, p *pending) (string, error) {
 	}
 	// El mensaje va al final: nada de lo que diga puede hacerse pasar por el destinatario.
 	var b strings.Builder
-	if p.contact {
-		ask := "*" + p.by + " quiere guardar esto en una ficha*\n" + p.t.name + " · " + p.t.detail + "\n\n" + how + "\n\n" + p.body
+	if p.kind != askSend {
+		ask := "*" + p.by + map[string]string{askContact: " quiere guardar esto en una ficha", askSettings: " quiere cambiar esto"}[p.kind] + "*\n" + p.t.name + " · " + p.t.detail
+		if p.t.warn != "" {
+			ask += "\n⚠️ " + p.t.warn
+		}
+		ask += "\n\n" + how + "\n\n" + p.body
 		id, _, err := a.wa.Send(ctx, me, &waE2E.Message{Conversation: &ask})
 		return id, err
 	}

@@ -38,7 +38,7 @@ queda con sus cuentas, sus ajustes y su conexión con Claude o ChatGPT, y luego 
 
 No es un cliente de WhatsApp: la app vincula cuentas, prepara el contexto y te enseña lo que se va a enviar.
 
-- `core/`: motor en Go con [whatsmeow](https://github.com/tulir/whatsmeow). Sesiones, copia local de mensajes y 11 herramientas MCP.
+- `core/`: motor en Go con [whatsmeow](https://github.com/tulir/whatsmeow). Sesiones, copia local de mensajes y 14 herramientas MCP.
 - `app/`: icono de la barra de menús en Swift (macOS 26 o posterior). El diseño sigue el de Musita.
 - `./build.sh` monta `dist/WSP-MCP.app`. Las pruebas: `cd core && go test -race ./...`
 
@@ -49,6 +49,9 @@ En la app, **Asistentes → Conectar** y reinicia el asistente. Se añade a su c
 - **Claude**: `claude_desktop_config.json`. Para Claude Code, la app da el comando.
 - **ChatGPT**: `~/.codex/config.toml`, que comparten la app de Mac y Codex. Si lo añades a mano, pon también `tool_timeout_sec = 90000`:
   ChatGPT corta las llamadas a los 60 segundos, y una aprobación puede tardar 15 minutos y `wait_for_reply`, 24 horas.
+  **Si un chat no lo ve, úsalo en Codex**, en el menú de arriba a la izquierda. ChatGPT arranca el servidor, pero no en todos los chats le da sus
+  herramientas al modelo; les pasa también a [otros servidores locales](https://github.com/openai/codex/issues/38162). Si tu ChatGPT aún separa
+  «Chat» y «Work», en «Chat» no aparece y en «Work» sí; si ahí tampoco sale, prueba fuera de un proyecto.
 - **Otra app con MCP**: la app copia la configuración en el formato que usan casi todas.
 
 Las webs y las apps móviles de ChatGPT y Claude no pueden arrancar programas en tu Mac, así que ahí no funciona. Cada aprobación dice
@@ -62,8 +65,8 @@ con su sesión, sus mensajes y sus permisos. Las herramientas leen de todas las 
 si el chat no está en una sola cuenta, hay que indicar cuál (`account`).
 
 En cada cuenta se elige a quién escribe la IA sin preguntar: a nadie (de serie), a unos chats o a todos. Los archivos se autorizan
-aparte, lo enviado así se enseña unos segundos en el Mac y, tras 20 envíos en 10 minutos, vuelve a preguntar. Ninguna herramienta del
-MCP puede cambiarlo, pero otro programa con acceso a tus archivos, como un agente con Terminal, sí podría tocar la base de datos.
+aparte, lo enviado así se enseña unos segundos en el Mac y, tras 20 envíos en 10 minutos, vuelve a preguntar. El asistente solo
+puede ampliarlo si apruebas el cambio, pero otro programa con acceso a tus archivos, como un agente con Terminal, sí podría tocar la base de datos.
 
 `people.db` guarda las fichas, comunes a todas las cuentas. Se crean y se completan solas ("Rellenar solas", en Contactos) de tres
 fuentes: el historial (quién es cada número, cuál se usa desde cada cuenta, cómo le escribe el usuario), el modelo de lenguaje de
@@ -78,6 +81,12 @@ esperas se ven y se cancelan en la app. Si la app se reinicia, el puente las rep
 hora siguiente a una respuesta, esa conexión pide aprobación para cada envío aunque el chat permita enviar sin preguntar.
 
 `mark_chat` marca un chat como leído o no leído, también en el móvil. No pide aprobación, porque no envía ningún mensaje.
+
+`app_settings` dice la versión instalada y los ajustes, `change_settings` los cambia y `check_updates` busca una versión nueva y, si se lo
+pides, la instala. Se aprueba antes, en el mismo aviso que los envíos, lo que da más permisos a la IA (ver más chats, enviar sin preguntar,
+aprobar desde el móvil), cambiar el nombre de una cuenta y quitar las actualizaciones automáticas; lo demás se cambia al momento. Durante
+la hora siguiente a una respuesta de `wait_for_reply` se pregunta todo. Vincular y desvincular cuentas, conectar asistentes y el permiso de
+cada ficha se cambian solo en la app.
 
 Con «Aprobar desde el móvil», si no hay nadie delante del Mac la pregunta llega también a tu propio chat de WhatsApp. Se contesta
 con sí o no, o con 👍 o 👎, y solo vale lo escrito desde el teléfono de esa cuenta.

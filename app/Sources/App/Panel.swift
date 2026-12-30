@@ -447,8 +447,11 @@ private struct AssistantsPage: View {
 
     private func detail(_ a: Assistant, _ on: Bool) -> String {
         if !a.isInstalled { return "No está en este Mac" }
-        if changed.contains(a) { return "Reinicia \(a.rawValue) para que lo note" }
-        return on ? "Conectada" : a == .chatGPT ? "Vale también para Codex" : "Se añade a su configuración"
+        // ChatGPT arranca el servidor, pero no en todos los chats le da las herramientas al modelo: github.com/openai/codex/issues/38162
+        let modes = "Si un chat no la ve, úsala en Codex"
+        if changed.contains(a) { return "Reinicia \(a.rawValue) para que lo note" + (on && a == .chatGPT ? ". \(modes)" : "") }
+        if a == .chatGPT { return on ? "Conectada. \(modes)" : modes }
+        return on ? "Conectada" : "Se añade a su configuración"
     }
 
     private func toggle(_ a: Assistant) {

@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Envío sin preguntar. De serie está apagado y solo se cambia desde la app: ninguna
-// herramienta del MCP llega aquí. Se decide por cuenta («nunca», unos chats o todos) y
+// Envío sin preguntar. De serie está apagado y solo lo enciende el usuario, en la app o
+// aprobando lo que le pida el asistente (settings.go). Se decide por cuenta («nunca», unos chats o todos) y
 // los archivos se autorizan aparte.
 
 const (

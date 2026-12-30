@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 
 @main
@@ -114,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let login = menu.addItem(withTitle: "Abrir al iniciar sesión", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.state = Settings.opensAtLogin ? .on : .off
         if Updater.isAvailable {
             let auto = menu.addItem(withTitle: "Actualizar automáticamente", action: #selector(toggleUpdates), keyEquivalent: "")
             auto.target = self
@@ -131,9 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showLog() { Log.reveal() }
 
     @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { Core.shared.problem = error.localizedDescription }
+        do { try Settings.setOpensAtLogin(!Settings.opensAtLogin) } catch { Core.shared.problem = error.localizedDescription }
     }
 
     /// No se ve, pero sin él no funcionan ⌘C, ⌘V ni ⌘Z al retocar un mensaje.

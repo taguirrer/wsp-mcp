@@ -44,6 +44,7 @@ type env struct {
 	log      logBuffer
 	// decide simula al usuario; nil = no contesta
 	decide func(ev map[string]any) *reply
+	info   appInfo // lo que guarda la app de macOS
 }
 
 // setup arranca el servidor real, con una cuenta, sobre su socket y conecta un cliente MCP real.
@@ -64,7 +65,7 @@ func setupBoth(t *testing.T) *env {
 	pr, pw := io.Pipe()
 	h := NewHub(dir, pw)
 	h.connect = connectDemo
-	e := &env{t: t, hub: h}
+	e := &env{t: t, hub: h, info: appInfo{Version: "1.2.3", Build: "9", Updates: true, Auto: true}}
 	h.log = &e.log
 	e.decide = func(map[string]any) *reply { return &reply{OK: true} }
 	go func() {
@@ -83,6 +84,8 @@ func setupBoth(t *testing.T) *env {
 				if r := d(ev); r != nil {
 					e.hub.answer(id, *r)
 				}
+			case "app":
+				e.hub.answer(id, e.asApp(ev))
 			case "prepare":
 				b, _ := os.ReadFile(ev["src"].(string))
 				_ = os.WriteFile(ev["dst"].(string), append([]byte("LIMPIO:"), b...), 0o600)
@@ -163,7 +166,7 @@ func TestOnlyExpectedTools(t *testing.T) {
 	var names []string
 	for _, x := range r.Tools {
 		names = append(names, x.Name)
-		if (strings.HasPrefix(x.Name, "send_") || x.Name == "save_contact" || x.Name == "mark_chat") == x.Annotations.ReadOnlyHint {
+		if (strings.HasPrefix(x.Name, "send_") || x.Name == "save_contact" || x.Name == "mark_chat" || x.Name == "change_settings" || x.Name == "check_updates") == x.Annotations.ReadOnlyHint {
 			t.Errorf("%s: ReadOnlyHint incorrecto", x.Name)
 		}
 		// Hay asistentes que eligen la herramienta solo por su descripción.
@@ -171,7 +174,7 @@ func TestOnlyExpectedTools(t *testing.T) {
 			t.Errorf("%s: la descripción no dice que es de WhatsApp", x.Name)
 		}
 	}
-	if len(names) != 11 {
+	if len(names) != 14 {
 		t.Errorf("herramientas: %v", names)
 	}
 }

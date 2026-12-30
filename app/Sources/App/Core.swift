@@ -45,9 +45,10 @@ struct Sent {
 
 struct Approval: Identifiable {
     struct File { let origin, path, name, kind: String; let size: Int64 }
+    /// Qué se pregunta: un envío, un cambio en una ficha o uno en los ajustes.
+    enum Kind: String { case send, contact, settings }
     let id: String
-    /// Un cambio en una ficha, no un envío.
-    let isContact: Bool
+    let kind: Kind
     /// Qué asistente lo pide.
     let by: String
     let from, to, detail, warning, text, quote: String
@@ -308,7 +309,7 @@ final class Core {
             }
             let seconds = o["seconds"] as? Double ?? 300
             ApprovalPanels.shared.show(Approval(
-                id: str("id"), isContact: str("kind") == "contact", by: str("by"), from: str("from"), to: str("to"), detail: str("detail"), warning: str("warn"), text: str("text"), quote: str("quote"),
+                id: str("id"), kind: Approval.Kind(rawValue: str("kind")) ?? .send, by: str("by"), from: str("from"), to: str("to"), detail: str("detail"), warning: str("warn"), text: str("text"), quote: str("quote"),
                 isGroup: o["group"] as? Bool ?? false, file: file, seconds: seconds, deadline: .now + seconds))
             pending = ApprovalPanels.shared.count
             askPhone(str("id"))
@@ -328,6 +329,12 @@ final class Core {
                 }
                 let reply = r
                 await MainActor.run { Core.shared.send("answer", "", reply) }
+            }
+        case "app":
+            let id = str("id")
+            Task {
+                let r = await Settings.handle(o)
+                send("answer", "", r.merging(["id": id]) { a, _ in a })
             }
         case "study":
             let id = str("id"), name = str("name"), chunks = o["chunks"] as? [String] ?? []

@@ -658,15 +658,8 @@ func (h *Hub) toolSave(ctx context.Context, in personArgs) (*mcp.CallToolResult,
 		if id == "" {
 			detail = "Ficha nueva"
 		}
-		a := as[0]
-		for _, x := range as { // la pregunta en el móvil sale de una cuenta conectada
-			if x.wa.Connected() {
-				a = x
-				break
-			}
-		}
-		if _, tell, err = a.confirm(ctx, &pending{a: a, t: target{name: name, detail: detail}, body: summary, contact: true},
-			map[string]any{"kind": "contact", "to": name, "detail": detail, "text": summary}); err != nil {
+		if _, tell, err = h.confirm(ctx, &pending{a: h.speaker(nil), t: target{name: name, detail: detail}, body: summary, kind: askContact},
+			map[string]any{"kind": askContact, "to": name, "detail": detail, "text": summary}); err != nil {
 			return nil, err
 		}
 	}
