@@ -11,6 +11,19 @@ enum Settings {
         if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
     }
 
+    /// Recién instalada, se abre al iniciar sesión; se quita en el menú. Las actualizaciones automáticas
+    /// vienen activadas en Info.plist (build.sh). A quien ya la usaba no se le cambia nada: se sabe porque
+    /// hay carpeta de datos, la de ahora o la de la 0.7 (main.go), que el motor crea al arrancar.
+    static func applyDefaults() {
+        guard !CommandLine.arguments.contains("-data") else { return } // en las pruebas
+        let support = URL.applicationSupportDirectory
+        guard !["chats-mcp", "Local WhatsApp MCP"].contains(where: { FileManager.default.fileExists(atPath: support.appending(path: $0).path) }) else { return }
+        do {
+            try setOpensAtLogin(true)
+            Log.write("primera vez: se abrirá al iniciar sesión")
+        } catch { Log.write("no se ha podido abrir al iniciar sesión: \(error.localizedDescription)") }
+    }
+
     /// Contesta a lo que pide el motor: consultar, cambiar un ajuste o buscar actualizaciones.
     static func handle(_ o: [String: Any]) async -> [String: Any] {
         do {

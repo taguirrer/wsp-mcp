@@ -24,7 +24,7 @@ Hace falta un Mac con chip de Apple y macOS 26 o posterior.
 > WSP-MCP es un proyecto independiente, sin relación con WhatsApp ni con Meta. WhatsApp no permite apps de terceros y podría bloquear
 > la cuenta con la que la uses: no la uses para envíos masivos ni con una cuenta que no te puedas permitir perder.
 
-Se actualiza sola (clic derecho en el icono para quitarlo). La 0.7 se llamaba Local WhatsApp MCP: ciérrala antes de abrir esta, que se
+Se abre al iniciar sesión y se actualiza sola; las dos cosas se quitan con clic derecho en el icono. La 0.7 se llamaba Local WhatsApp MCP: ciérrala antes de abrir esta, que se
 queda con sus cuentas, sus ajustes y su conexión con Claude o ChatGPT, y luego bórrala.
 
 ## Dónde está cada cosa

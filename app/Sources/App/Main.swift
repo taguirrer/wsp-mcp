@@ -10,6 +10,7 @@ enum Main {
         Installation.quitUnlessInstalled()
         let info = Bundle.main.infoDictionary
         Log.write("se abre la \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?")), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        Settings.applyDefaults()
         Identity.adoptFormer()
         app.delegate = delegate
         app.run()
