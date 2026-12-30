@@ -80,6 +80,11 @@ Claude Code la pasa a segundo plano y retoma el trabajo cuando termina; ChatGPT 
 esperas se ven y se cancelan en la app. Si la app se reinicia, el puente las repite sin perder lo que llegó mientras tanto. Durante la
 hora siguiente a una respuesta, esa conexión pide aprobación para cada envío aunque el chat permita enviar sin preguntar.
 
+Si también tienes [Musita](https://github.com/taguirrer/musita), los audios y las notas de voz salen ya transcritos en `read_messages`,
+`download_media` y `wait_for_reply`. No hay que configurar nada ni conectar Musita al asistente: WSP-MCP usa su servidor MCP, que trabaja con
+Musita cerrada. El audio no sale del Mac; el texto llega al asistente, como el de cualquier mensaje. Se transcriben al leerlos, hasta 20 por
+lectura, y una sola vez: después también los encuentra `search_messages`, y el texto se borra con el mensaje.
+
 `mark_chat` marca un chat como leído o no leído, también en el móvil. No pide aprobación, porque no envía ningún mensaje.
 
 `app_settings` dice la versión instalada y los ajustes, `change_settings` los cambia y `check_updates` busca una versión nueva y, si se lo

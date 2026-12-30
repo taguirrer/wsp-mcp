@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -117,6 +119,10 @@ func (d *demoWA) Upload(_ context.Context, b []byte, _ whatsmeow.MediaType) (wha
 }
 
 func (d *demoWA) Download(context.Context, *waE2E.Message) ([]byte, error) {
+	// Para probar con un audio de verdad, se deja en la carpeta de datos.
+	if b, err := os.ReadFile(filepath.Join(d.a.hub.dir, "audio.ogg")); err == nil {
+		return b, nil
+	}
 	return []byte("contenido"), nil
 }
 

@@ -67,6 +67,7 @@ func setupBoth(t *testing.T) *env {
 	h.connect = connectDemo
 	e := &env{t: t, hub: h, info: appInfo{Version: "1.2.3", Build: "9", Updates: true, Auto: true}}
 	h.log = &e.log
+	h.scribe.find = func() string { return "" } // la de este Mac, no
 	e.decide = func(map[string]any) *reply { return &reply{OK: true} }
 	go func() {
 		sc := bufio.NewScanner(pr)

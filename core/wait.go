@@ -242,6 +242,7 @@ func (h *Hub) toolWait(ctx context.Context, req *mcp.CallToolRequest, in waitArg
 
 func (h *Hub) replied(ctx context.Context, a *Account, c Chat, ms []Msg, reactions []string) *mcp.CallToolResult {
 	aloneFrom(ctx)
+	h.hear(ctx, a, ms, hearOne)
 	var b strings.Builder
 	b.WriteString("Chat: " + oneLine(c.Name) + h.from(a) + "\n" + render(ms, nil))
 	for _, r := range reactions {

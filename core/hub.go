@@ -41,6 +41,7 @@ type Hub struct {
 	wake     chan struct{} // poner las fichas al día ahora
 	waits    map[string]*wait
 	pace     Pace
+	scribe   *scribe
 }
 
 // Account es una cuenta de WhatsApp, con su sesión, sus mensajes y sus permisos en
@@ -82,7 +83,7 @@ type reply struct {
 }
 
 func NewHub(dir string, out io.Writer) *Hub {
-	return &Hub{dir: dir, out: out, log: os.Stderr, waiting: map[string]chan reply{}, pending: map[string]*pending{}, wake: make(chan struct{}, 1), waits: map[string]*wait{}, pace: defaultPace, timeout: 15 * time.Minute}
+	return &Hub{dir: dir, out: out, log: os.Stderr, waiting: map[string]chan reply{}, pending: map[string]*pending{}, wake: make(chan struct{}, 1), waits: map[string]*wait{}, pace: defaultPace, scribe: newScribe(), timeout: 15 * time.Minute}
 }
 
 func newID() string {

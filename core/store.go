@@ -39,6 +39,7 @@ type Msg struct {
 	Deleted, Edited              bool
 	ChatName                     string
 	Account                      string // solo al juntar resultados de varias cuentas
+	Note                         string // por qué un audio no lleva transcripción; no se guarda
 }
 
 const schema = `
